@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Slug Catcher Adequacy Calculator</title>
+<style>
+  :root{
+    --bg:#0c1420;
+    --panel:#121d2e;
+    --panel-2:#0f1826;
+    --line:#243349;
+    --text:#e7ecf3;
+    --muted:#8a9bb5;
+    --accent:#e8a33d;
+    --accent-2:#5fc9c0;
+    --ok:#3ec98a;
+    --ok-bg:#0f2a20;
+    --bad:#ef6a5f;
+    --bad-bg:#301417;
+    --mono:'Consolas','SF Mono','Cascadia Mono',ui-monospace,monospace;
+    --sans:'Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);}
+
+  .topbar{
+    border-bottom:1px solid var(--line);
+    padding:18px 28px;
+    display:flex;
+    align-items:baseline;
+    gap:14px;
+    background:linear-gradient(180deg,#101b2c,#0c1420);
+  }
+  .topbar .mark{
+    width:10px;height:10px;border-radius:2px;
+    background:var(--accent);
+    transform:rotate(45deg);
+    flex:0 0 auto;
+  }
+  .topbar h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.2px;}
+  .topbar .sub{color:var(--muted);font-size:12.5px;font-family:var(--mono);}
+
+  .layout{
+    display:grid;
+    grid-template-columns:minmax(360px,480px) 1fr;
+    gap:0;
+    height:calc(100vh - 60px);
+  }
+  @media (max-width: 900px){
+    .layout{grid-template-columns:1fr; height:auto;}
+  }
+
+  .formpane{
+    overflow-y:auto;
+    border-right:1px solid var(--line);
+    padding:20px 24px 40px;
+  }
+  .resultpane{
+    overflow-y:auto;
+    padding:20px 28px 40px;
+  }
+
+  .group-title{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:var(--accent-2);
+    margin:26px 0 10px;
+    padding-bottom:6px;
+    border-bottom:1px solid var(--line);
+  }
+  .group-title:first-child{margin-top:2px;}
+
+  .field{
+    display:grid;
+    grid-template-columns:1fr 110px 50px;
+    align-items:center;
+    gap:10px;
+    padding:6px 0;
+  }
+  .field label{font-size:12.5px;color:var(--text);opacity:.9;line-height:1.3;}
+  .field input, .field select{
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--text);
+    border-radius:5px;
+    padding:6px 8px;
+    font-family:var(--mono);
+    font-size:12.5px;
+    width:100%;
+  }
+  .field input:focus, .field select:focus{
+    outline:none;
+    border-color:var(--accent-2);
+  }
+  .field .unit{color:var(--muted);font-family:var(--mono);font-size:11px;}
+
+  .calc-btn{
+    margin-top:26px;
+    width:100%;
+    padding:13px;
+    background:var(--accent);
+    color:#1b1204;
+    border:none;
+    border-radius:6px;
+    font-family:var(--sans);
+    font-weight:700;
+    font-size:14px;
+    letter-spacing:.3px;
+    cursor:pointer;
+  }
+  .calc-btn:hover{background:#f3b354;}
+  .calc-btn:active{transform:translateY(1px);}
+
+  .resultpane h2{
+    font-size:14px;
+    margin:0 0 4px;
+    font-weight:600;
+  }
+  .resultpane .hint{color:var(--muted);font-size:12px;margin-bottom:18px;}
+
+  .sheet-title{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:var(--accent-2);
+    margin:22px 0 8px;
+  }
+  .sheet-title:first-of-type{margin-top:0;}
+
+  .check{
+    display:grid;
+    grid-template-columns:1fr auto;
+    align-items:center;
+    gap:14px;
+    padding:12px 14px;
+    border-radius:7px;
+    border:1px solid var(--line);
+    background:var(--panel);
+    margin-bottom:8px;
+  }
+  .check .desc{font-size:13px;}
+  .check .val{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--muted);
+    margin-top:3px;
+  }
+  .badge{
+    font-family:var(--mono);
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:.4px;
+    padding:5px 10px;
+    border-radius:20px;
+    white-space:nowrap;
+  }
+  .badge.ok{color:var(--ok);background:var(--ok-bg);border:1px solid #1c4a35;}
+  .badge.bad{color:var(--bad);background:var(--bad-bg);border:1px solid #5a2323;}
+
+  .overall{
+    margin-top:24px;
+    padding:20px;
+    border-radius:8px;
+    text-align:center;
+    font-family:var(--mono);
+  }
+  .overall .label{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+  .overall .verdict{font-size:20px;font-weight:700;}
+  .overall.ok{background:var(--ok-bg);border:1px solid #1c4a35;}
+  .overall.ok .verdict{color:var(--ok);}
+  .overall.bad{background:var(--bad-bg);border:1px solid #5a2323;}
+  .overall.bad .verdict{color:var(--bad);}
+
+  .empty-state{
+    color:var(--muted);
+    font-size:13px;
+    padding:40px 10px;
+    text-align:center;
+    border:1px dashed var(--line);
+    border-radius:8px;
+  }
+
+  .footer-note{
+    margin-top:26px;
+    color:var(--muted);
+    font-size:11px;
+    line-height:1.6;
+    font-family:var(--mono);
+  }
+
+  ::-webkit-scrollbar{width:10px;}
+  ::-webkit-scrollbar-track{background:var(--bg);}
+  ::-webkit-scrollbar-thumb{background:var(--line);border-radius:5px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="mark"></div>
+  <h1>Slug Catcher Adequacy Calculator</h1>
+  <span class="sub">offline · no install needed</span>
+</div>
+
+<div class="layout">
+  <div class="formpane" id="formpane"></div>
+  <div class="resultpane">
+    <h2>Results</h2>
+    <div class="hint">Fill in the inputs on the left and press Calculate.</div>
+    <div id="results">
+      <div class="empty-state">No results yet — press Calculate.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// FIELD DEFINITIONS  (group, key, label, default, unit)
+// ============================================================================
+const FIELD_GROUPS = [
+  { title: "Finger / Riser Geometry", fields: [
+    ["Dfo_in", "Dfo — finger nominal outer diameter", 36, "in"],
+    ["tk_mm", "tk — finger wall / mill-tolerance allowance", 32, "mm"],
+    ["mill_tol_mult", "Mill-tolerance multiplier", 1.1, "-"],
+    ["Dr_in", "Dr — riser nominal size", 30, "in"],
+    ["n_fingers", "n — number of parallel fingers", 4, "-"],
+    ["Lsep_mm", "Lsep — separation-section length", 15000, "mm"],
+    ["max_slug_bbls", "Max. slug volume", 1100, "bbls"],
+    ["Dp_micron", "Dp — separation droplet design size", 150, "micron"],
+  ]},
+  { title: "Conversion Constants & Factors", fields: [
+    ["psia_per_bar", "psia per bar(a/g)", 14.5, "psia/bar"],
+    ["g_ft_s2", "g — gravitational acceleration", 32.2, "ft/s²"],
+    ["md_factor", "Maldistribution factor among fingers", 1.25, "-"],
+    ["pct_critical", "Allowable velocity, % of critical", 0.95, "-"],
+  ]},
+  { title: "Flow & Fluid Data", fields: [
+    ["Qv_mmscfd", "Qv — gas flow rate (std. conditions)", 192.9, "mmscfd"],
+    ["HC_liq_bpd", "Hydrocarbon liquid flow rate", 6891, "bpd"],
+    ["Aq_liq_bpd", "Aqueous liquid flow rate", 967.8, "bpd"],
+    ["P_bara", "P — pressure", 71, "bara"],
+    ["T_C", "T — temperature", 38.32, "°C"],
+    ["rho_g_kgm3", "ρg — gas density", 57.62, "kg/m³"],
+    ["HC_mass_kgh", "Hydrocarbon liquid mass flow", 31880, "kg/h"],
+    ["Aq_mass_kgh", "Aqueous liquid mass flow", 6503, "kg/h"],
+    ["mu_g_cP", "μg — gas viscosity", 0.01365, "cP"],
+    ["Z", "Z — gas compressibility (chart reading)", 0.8543, "-"],
+  ]},
+  { title: "Storage Section (adjustable)", fields: [
+    ["Lst_mm", "Lst — storage-section length", 90000, "mm"],
+    ["phi_deg", "φ — finger slope angle", 1, "deg"],
+  ]},
+  { title: "Gas Riser", fields: [
+    ["Dp_riser_mm", "Dp — droplet size for riser check", 2, "mm"],
+    ["riser_length_mm", "Riser length", 4600, "mm"],
+  ]},
+  { title: "Nozzle Sizing", fields: [
+    ["max_momentum", "Max. allowable momentum ρ·V²", 6000, "kg/m.s²"],
+    ["outlet_liquid_od_in", "Outlet liquid line OD", 3.5, "in"],
+    ["outlet_liquid_wall_in", "Outlet liquid line wall thickness", 0.453, "in"],
+    ["vmax_liquid_mps", "Vmax — max. liquid velocity", 2, "m/s"],
+  ]},
+];
+
+// ============================================================================
+// BUILD FORM
+// ============================================================================
+const formpane = document.getElementById('formpane');
+
+FIELD_GROUPS.forEach(group => {
+  const h = document.createElement('div');
+  h.className = 'group-title';
+  h.textContent = group.title;
+  formpane.appendChild(h);
+
+  group.fields.forEach(([key, label, def, unit]) => {
+    const row = document.createElement('div');
+    row.className = 'field';
+    row.innerHTML = `
+      <label for="f_${key}">${label}</label>
+      <input id="f_${key}" type="number" step="any" value="${def}">
+      <span class="unit">${unit}</span>
+    `;
+    formpane.appendChild(row);
+  });
+});
+
+// elbows fitted select
+const elbowGroup = document.createElement('div');
+elbowGroup.className = 'group-title';
+elbowGroup.textContent = 'Storage Section — Options';
+formpane.appendChild(elbowGroup);
+
+const elbowRow = document.createElement('div');
+elbowRow.className = 'field';
+elbowRow.innerHTML = `
+  <label for="f_elbows">Two 45° elbows fitted close to riser entry?</label>
+  <select id="f_elbows">
+    <option value="NO" selected>NO</option>
+    <option value="YES">YES</option>
+  </select>
+  <span class="unit"></span>
+`;
+formpane.appendChild(elbowRow);
+
+const btn = document.createElement('button');
+btn.className = 'calc-btn';
+btn.textContent = 'Calculate';
+btn.onclick = calculate;
+formpane.appendChild(btn);
+
+const footer = document.createElement('div');
+footer.className = 'footer-note';
+footer.textContent = 'Runs fully offline in this browser tab. No data leaves this page.';
+formpane.appendChild(footer);
+
+// ============================================================================
+// DRAG COEFFICIENT REGRESSION (cubic fit of ln(C) vs ln(C·Re²), from the
+// drag-coefficient-of-rigid-spheres chart, Fig. A-2)
+// ============================================================================
+const DRAG_X0 = 6.512644427;
+const DRAG_X1 = -1.171393345;
+const DRAG_X2 = 0.0581218215;
+const DRAG_X3 = -0.000867215946;
+
+function dragCoefficient(cRe2) {
+  const lnX = Math.log(cRe2);
+  const lnC = DRAG_X0 + DRAG_X1 * lnX + DRAG_X2 * lnX ** 2 + DRAG_X3 * lnX ** 3;
+  return Math.exp(lnC);
+}
+
+function fmt(x) {
+  if (!isFinite(x)) return "—";
+  return Number(x.toPrecision(6)).toString();
+}
+
+// ============================================================================
+// CALCULATION ENGINE  (mirrors the workbook formula-for-formula)
+// ============================================================================
+function runCalculation(inp) {
+  // ---- Design Data (derived) ----
+  const Dfo_mm = inp.Dfo_in * 25.4;
+  const Dfi1_mm = Dfo_mm - (2 * inp.tk_mm * inp.mill_tol_mult);
+  const Dfi1_in = Dfi1_mm / 25.4;
+  const Lsep_ft = inp.Lsep_mm / 304.8;
+  const Ql_bpd = inp.HC_liq_bpd + inp.Aq_liq_bpd;
+  const rho_l_kgm3 = (inp.HC_mass_kgh + inp.Aq_mass_kgh) /
+        ((inp.HC_liq_bpd + inp.Aq_liq_bpd) * (0.159 / 24));
+
+  // ---- Separation Section ----
+  const P_psia = inp.P_bara * inp.psia_per_bar;
+  const T_R = (inp.T_C * 9 / 5 + 32) + 460;
+  const rho_g_lbft3 = inp.rho_g_kgm3 * 0.062428;
+  const rho_l_lbft3 = rho_l_kgm3 * 0.062428;
+  const Z = inp.Z;
+  const n = inp.n_fingers;
+
+  const kCoeff = 0.45;
+  const k = kCoeff * (Lsep_ft / 10) ** 0.56;
+  const Vc = k * Math.sqrt((rho_l_lbft3 - rho_g_lbft3) / rho_g_lbft3);
+  const Vga = inp.pct_critical * Vc;
+  const Vgf = 60 * inp.Qv_mmscfd * Z * T_R / (Dfi1_in ** 2 * P_psia * n);
+  const vgfCheck = Vgf < Vga;
+
+  const Dp_ft = inp.Dp_micron * 0.000001 / 0.3048;
+  const C_re2 = 0.95e8 * rho_g_lbft3 * Dp_ft ** 3 * (rho_l_lbft3 - rho_g_lbft3) / inp.mu_g_cP ** 2;
+  const C_drag = dragCoefficient(C_re2);
+  const Vt = Math.sqrt(4 * inp.g_ft_s2 * Dp_ft * (rho_l_lbft3 - rho_g_lbft3) / (3 * rho_g_lbft3 * C_drag));
+  const tr = Dfi1_in / (12 * Vt);
+
+  const Vgf_avail = 60 * inp.Qv_mmscfd * inp.md_factor * Z * T_R / (Dfi1_in ** 2 * P_psia * n);
+  const ta = Lsep_ft / Vgf_avail;
+  const taCheck = ta >= tr;
+
+  // ---- Storage Section ----
+  const requiredCap = (inp.max_slug_bbls + Ql_bpd / 24) * inp.md_factor;
+  const Dfi_m = Dfi1_mm / 1000;
+  const vempty_m3 = n * 0.5 * ((Math.PI / 4) * Dfi_m ** 2 * (Dfi_m / Math.tan(inp.phi_deg * Math.PI / 180)));
+  const Lst_m = inp.Lst_mm / 1000;
+  const gross_m3 = (Math.PI / 4) * Dfi_m ** 2 * Lst_m * n;
+  const available_m3 = inp.elbows_fitted ? gross_m3 : gross_m3 - vempty_m3;
+  const availableBbls = available_m3 * 6.28981;
+  const storageCheck = availableBbls >= requiredCap;
+
+  // ---- Gas Risers ----
+  const Dp_riser_ft = inp.Dp_riser_mm / 1000 / 0.3048;
+  const cRe2Riser = (0.95e8 * rho_g_lbft3 * (Dp_riser_ft ** 3) * (rho_l_lbft3 - rho_g_lbft3)) / (inp.mu_g_cP ** 2);
+  const cRiser = dragCoefficient(cRe2Riser);
+  const VtRiser = Math.sqrt(4 * inp.g_ft_s2 * Dp_riser_ft * (rho_l_lbft3 - rho_g_lbft3) / (3 * rho_g_lbft3 * cRiser));
+  const carryoverCheck = VtRiser > Vgf_avail;
+  const ldRatio = inp.riser_length_mm / Dfi1_mm;
+  const ldCheck = ldRatio >= 5;
+
+  // ---- Nozzle Sizing Check ----
+  const P_std = 14.7, T_std = 520.0, Z_std = 1.0;
+  const Qv_ftpd = inp.Qv_mmscfd * 1e6 * (P_std / P_psia) * (T_R / T_std) * (Z / Z_std);
+  const Qv_ftps = Qv_ftpd / 86400;
+  const Ql_ftpd = Ql_bpd * 5.615;
+  const Ql_ftps = Ql_ftpd / 86400;
+  const Dfi_ft = Dfi1_in / 12;
+  const areaFt2 = (Math.PI / 4) * Dfi_ft ** 2;
+  const Vm_ftps = (Qv_ftps + Ql_ftps) / areaFt2;
+  const Vm_mps = Vm_ftps * 0.3048;
+  const gasFrac = Qv_ftps / (Qv_ftps + Ql_ftps);
+  const liqFrac = Ql_ftps / (Ql_ftps + Qv_ftps);
+  const rho_m = (gasFrac * inp.rho_g_kgm3) + (rho_l_kgm3 * liqFrac);
+  const inletMomentum = rho_m * Vm_mps ** 2;
+  const inletCheck = inletMomentum < inp.max_momentum;
+
+  const vGasFtps = (60 * Z * inp.Qv_mmscfd * T_R) / (P_psia * inp.Dr_in ** 2);
+  const vGasMps = vGasFtps * 0.3048;
+  const outletGasMomentum = inp.rho_g_kgm3 * vGasMps ** 2;
+  const outletGasCheck = outletGasMomentum < inp.max_momentum;
+
+  const Q_m3s = Ql_bpd * 0.159 / (24 * 60 * 60);
+  const idIn = inp.outlet_liquid_od_in - 2 * inp.outlet_liquid_wall_in;
+  const idM = idIn * 0.0254;
+  const areaM2 = (Math.PI / 4) * idM ** 2;
+  const vLiquidMps = Q_m3s / areaM2;
+  const outletLiquidCheck = vLiquidMps < inp.vmax_liquid_mps;
+
+  return {
+    Vga, Vgf, vgfCheck, tr, ta, taCheck,
+    requiredCap, availableBbls, storageCheck,
+    VtRiser, Vgf_avail, carryoverCheck, ldRatio, ldCheck,
+    inletMomentum, inletCheck, outletGasMomentum, outletGasCheck,
+    vLiquidMps, outletLiquidCheck,
+    maxMomentum: inp.max_momentum, vmaxLiquidMps: inp.vmax_liquid_mps,
+  };
+}
+
+// ============================================================================
+// UI GLUE
+// ============================================================================
+function collectInputs() {
+  const inp = {};
+  FIELD_GROUPS.forEach(g => g.fields.forEach(([key]) => {
+    const el = document.getElementById('f_' + key);
+    inp[key] = parseFloat(el.value);
+  }));
+  inp.n_fingers = Math.round(inp.n_fingers);
+  inp.elbows_fitted = document.getElementById('f_elbows').value === 'YES';
+  return inp;
+}
+
+function checkRow(desc, valueText, ok) {
+  return `
+    <div class="check">
+      <div>
+        <div class="desc">${desc}</div>
+        <div class="val">${valueText}</div>
+      </div>
+      <div class="badge ${ok ? 'ok' : 'bad'}">${ok ? 'OK - Accepted' : 'NOT OK - Review'}</div>
+    </div>
+  `;
+}
+
+function calculate() {
+  let inp;
+  try {
+    inp = collectInputs();
+    for (const [k, v] of Object.entries(inp)) {
+      if (typeof v === 'number' && !isFinite(v)) throw new Error(`Invalid value for "${k}"`);
+    }
+  } catch (e) {
+    alert('Please check your inputs.\n' + e.message);
+    return;
+  }
+
+  const r = runCalculation(inp);
+
+  const overallOk = r.vgfCheck && r.taCheck && r.storageCheck && r.carryoverCheck &&
+                     r.ldCheck && r.inletCheck && r.outletGasCheck && r.outletLiquidCheck;
+
+  const html = `
+    <div class="sheet-title">Separation Section</div>
+    ${checkRow('Vgf &lt; Vga (finger velocity)', `${fmt(r.Vgf)} &lt; ${fmt(r.Vga)} ft/s`, r.vgfCheck)}
+    ${checkRow('ta ≥ tr (retention time)', `${fmt(r.ta)} ≥ ${fmt(r.tr)} sec`, r.taCheck)}
+
+    <div class="sheet-title">Storage Section</div>
+    ${checkRow('Available ≥ Required capacity', `${fmt(r.availableBbls)} bbls avail. vs ${fmt(r.requiredCap)} bbls req.`, r.storageCheck)}
+
+    <div class="sheet-title">Gas Risers</div>
+    ${checkRow('Vt &gt; Vgf (no carry-over)', `${fmt(r.VtRiser)} &gt; ${fmt(r.Vgf_avail)} ft/s`, r.carryoverCheck)}
+    ${checkRow('Length / Diameter ≥ 5', `${fmt(r.ldRatio)} (ratio)`, r.ldCheck)}
+
+    <div class="sheet-title">Nozzle Sizing</div>
+    ${checkRow('Inlet Feed Nozzle: ρm·Vm² &lt; max. Momentum', `${fmt(r.inletMomentum)} &lt; ${fmt(r.maxMomentum)} kg/m.s²`, r.inletCheck)}
+    ${checkRow('Outlet Gas Nozzle: ρG·VG² &lt; max. Momentum', `${fmt(r.outletGasMomentum)} &lt; ${fmt(r.maxMomentum)} kg/m.s²`, r.outletGasCheck)}
+    ${checkRow('Outlet Liquid Nozzle: V &lt; Vmax', `${fmt(r.vLiquidMps)} &lt; ${fmt(r.vmaxLiquidMps)} m/s`, r.outletLiquidCheck)}
+
+    <div class="overall ${overallOk ? 'ok' : 'bad'}">
+      <div class="label">Overall Slug Catcher Adequacy</div>
+      <div class="verdict">${overallOk ? 'ADEQUATE' : 'REVIEW REQUIRED'}</div>
+    </div>
+  `;
+
+  document.getElementById('results').innerHTML = html;
+}
+</script>
+
+</body>
+</html>
